@@ -1,0 +1,11 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- Platform-neutral heart of AuraSense: the proximity engine, signal filtering, calibration,
+       the phone bridge and the service protocol. No Windows APIs here, so it is unit-tested on any OS. -->
+  <PropertyGroup>
+    <TargetFramework>net8.0</TargetFramework>
+    <RootNamespace>AuraSense.Core</RootNamespace>
+  </PropertyGroup>
+  <ItemGroup>
+    <InternalsVisibleTo Include="AuraSense.Tests" />
+  </ItemGroup>
+</Project>

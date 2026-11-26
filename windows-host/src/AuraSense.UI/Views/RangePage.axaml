@@ -1,0 +1,116 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:AuraSense.UI.ViewModels"
+             xmlns:ui="using:AuraSense.UI"
+             x:Class="AuraSense.UI.Views.RangePage"
+             x:DataType="vm:MainViewModel">
+  <StackPanel Spacing="12" MaxWidth="760" HorizontalAlignment="Left">
+    <!-- 10-second desk calibration -->
+    <Border Classes="card">
+      <StackPanel Spacing="14">
+        <Grid ColumnDefinitions="Auto,*,Auto">
+          <Border Width="48" Height="48" CornerRadius="24" Background="#10FFFFFF" Margin="0,0,16,0">
+            <TextBlock Classes="icon" Text="{x:Static ui:Icons.Radar}" FontSize="22" Foreground="{StaticResource SecondaryText}" HorizontalAlignment="Center" />
+          </Border>
+          <StackPanel Grid.Column="1" Spacing="4" VerticalAlignment="Center">
+            <StackPanel Orientation="Horizontal" Spacing="10">
+              <TextBlock Text="Desk Signal Calibration" Classes="h2" />
+              <Border Classes="pill" IsVisible="{Binding Engine.HasNotedDeskRssi}">
+                <StackPanel Orientation="Horizontal" Spacing="5">
+                  <TextBlock Classes="icon" FontSize="12" Text="{x:Static ui:Icons.Check}" />
+                  <TextBlock Text="{Binding BaselineText}" FontSize="11.5" />
+                </StackPanel>
+              </Border>
+            </StackPanel>
+            <TextBlock Text="{Binding Engine.DeskCalibrationSummary}" Classes="caption" />
+          </StackPanel>
+          <Panel Grid.Column="2" VerticalAlignment="Center" Margin="12,0,0,0">
+            <Button Classes="accent" Command="{Binding CalibrateCommand}" IsVisible="{Binding IsNotCalibrating}">
+              <StackPanel Orientation="Horizontal" Spacing="8">
+                <TextBlock Classes="icon" FontSize="15" Text="{x:Static ui:Icons.Scan}" />
+                <TextBlock Text="Scan Desk Signal (10s)" />
+              </StackPanel>
+            </Button>
+            <Button Command="{Binding CancelCalibrationCommand}" IsVisible="{Binding Engine.IsCalibratingDeskSignal}"
+                    Content="{Binding Engine.DeskCalibrationRemainingSeconds, StringFormat='Cancel ({0}s)'}" />
+          </Panel>
+        </Grid>
+        <Border Classes="inset" IsVisible="{Binding Engine.IsCalibratingDeskSignal}">
+          <StackPanel Spacing="6">
+            <ProgressBar Minimum="0" Maximum="1" Value="{Binding Engine.DeskCalibrationProgress}" />
+            <Grid ColumnDefinitions="*,Auto">
+              <TextBlock Classes="caption" FontSize="11" Text="{Binding Engine.DeskCalibrationSamplesCollected, StringFormat='Sampling desk RSSI and multipath reflections… ({0} samples captured)'}" />
+              <TextBlock Grid.Column="1" Classes="mono" Foreground="{StaticResource SecondaryText}" Text="{Binding Engine.DeskCalibrationRemainingSeconds, StringFormat='{}{0}s remaining'}" />
+            </Grid>
+          </StackPanel>
+        </Border>
+      </StackPanel>
+    </Border>
+
+    <!-- Locking -->
+    <Border Classes="card">
+      <StackPanel Spacing="18">
+        <TextBlock Text="Locking" Classes="h2" />
+        <Grid ColumnDefinitions="*,Auto">
+          <StackPanel Spacing="3">
+            <TextBlock Text="Don't lock while I'm using the PC" FontSize="13.5" />
+            <TextBlock Classes="caption" FontSize="11" Text="{Binding IdleGuardText}" />
+          </StackPanel>
+          <ToggleSwitch Grid.Column="1" IsChecked="{Binding Engine.LockOnlyWhenIdle}" VerticalAlignment="Center" />
+        </Grid>
+        <StackPanel Spacing="4">
+          <Grid ColumnDefinitions="*,Auto">
+            <TextBlock Text="Departure Grace Period" FontSize="13.5" />
+            <TextBlock Grid.Column="1" Text="{Binding GraceText}" FontWeight="SemiBold" Foreground="{StaticResource SecondaryText}" />
+          </Grid>
+          <Slider Minimum="5" Maximum="60" TickFrequency="1" IsSnapToTickEnabled="True" Value="{Binding Engine.LockGracePeriodSeconds}" />
+          <TextBlock Classes="caption" FontSize="11" Text="How long your device must stay below the lock threshold before Windows locks." />
+        </StackPanel>
+        <StackPanel Spacing="4">
+          <Grid ColumnDefinitions="*,Auto">
+            <TextBlock Text="Signal Loss Timeout" FontSize="13.5" />
+            <TextBlock Grid.Column="1" Text="{Binding SignalLossText}" FontWeight="SemiBold" Foreground="{StaticResource SecondaryText}" />
+          </Grid>
+          <Slider Minimum="15" Maximum="90" TickFrequency="1" IsSnapToTickEnabled="True" Value="{Binding Engine.SignalLossTimeoutSeconds}" />
+          <TextBlock Classes="caption" FontSize="11" Text="If no Bluetooth packet arrives from your device for this long, AuraSense treats it as out of range." />
+        </StackPanel>
+      </StackPanel>
+    </Border>
+
+    <!-- Thresholds -->
+    <Border Classes="card">
+      <StackPanel Spacing="18">
+        <Grid ColumnDefinitions="*,Auto">
+          <StackPanel Spacing="3">
+            <TextBlock Text="Signal Thresholds &amp; Hysteresis" Classes="h2" />
+            <TextBlock Classes="caption" Text="AuraSense keeps at least a 6 dB deadband between the unlock and lock thresholds so it never flips back and forth." />
+          </StackPanel>
+          <Border Grid.Column="1" Classes="pill" VerticalAlignment="Top">
+            <StackPanel Orientation="Horizontal" Spacing="5">
+              <TextBlock Classes="icon" FontSize="12" Text="{x:Static ui:Icons.Pulse}" />
+              <TextBlock Text="{Binding LiveRssiText}" FontSize="11.5" />
+            </StackPanel>
+          </Border>
+        </Grid>
+        <StackPanel Spacing="4">
+          <Grid ColumnDefinitions="Auto,*,Auto">
+            <TextBlock Classes="icon" FontSize="15" Text="{x:Static ui:Icons.Unlock}" Foreground="{StaticResource SecondaryText}" Margin="0,0,8,0" />
+            <TextBlock Grid.Column="1" Text="Unlock Threshold (Approach)" FontSize="13.5" />
+            <TextBlock Grid.Column="2" Classes="mono" FontSize="14" FontWeight="SemiBold" Text="{Binding UnlockText}" />
+          </Grid>
+          <Slider Minimum="-82" Maximum="-42" TickFrequency="1" IsSnapToTickEnabled="True" Value="{Binding Engine.UnlockThresholdRssi}" />
+          <TextBlock Classes="caption" FontSize="11" Text="{Binding UnlockText, StringFormat='Wakes your displays and unlocks the PC when the smoothed signal rises to {0} or stronger.'}" />
+        </StackPanel>
+        <StackPanel Spacing="4">
+          <Grid ColumnDefinitions="Auto,*,Auto">
+            <TextBlock Classes="icon" FontSize="15" Text="{x:Static ui:Icons.Lock}" Foreground="{StaticResource SecondaryText}" Margin="0,0,8,0" />
+            <TextBlock Grid.Column="1" Text="Lock Threshold (Departure)" FontSize="13.5" />
+            <TextBlock Grid.Column="2" Classes="mono" FontSize="14" FontWeight="SemiBold" Text="{Binding LockText}" />
+          </Grid>
+          <Slider Minimum="-95" Maximum="-50" TickFrequency="1" IsSnapToTickEnabled="True" Value="{Binding Engine.LockThresholdRssi}" />
+          <TextBlock Classes="caption" FontSize="11" Text="{Binding LockText, StringFormat='The grace countdown starts when the smoothed signal drops to {0} or weaker.'}" />
+        </StackPanel>
+      </StackPanel>
+    </Border>
+  </StackPanel>
+</UserControl>

@@ -1,0 +1,28 @@
+#include <windows.h>
+#define IDB_TILE_IMAGE 101
+
+IDB_TILE_IMAGE BITMAP "tile.bmp"
+
+VS_VERSION_INFO VERSIONINFO
+FILEVERSION 1,4,0,0
+PRODUCTVERSION 1,4,0,0
+FILEOS VOS_NT_WINDOWS32
+FILETYPE VFT_DLL
+BEGIN
+  BLOCK "StringFileInfo"
+  BEGIN
+    BLOCK "040904B0"
+    BEGIN
+      VALUE "CompanyName", "AuraSense Project"
+      VALUE "FileDescription", "AuraSense Credential Provider"
+      VALUE "FileVersion", "1.4.0"
+      VALUE "ProductName", "AuraSense"
+      VALUE "ProductVersion", "1.4.0"
+      VALUE "LegalCopyright", "MIT License"
+    END
+  END
+  BLOCK "VarFileInfo"
+  BEGIN
+    VALUE "Translation", 0x409, 1200
+  END
+END

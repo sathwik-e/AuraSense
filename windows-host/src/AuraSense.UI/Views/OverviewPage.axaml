@@ -1,0 +1,77 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:AuraSense.UI.ViewModels"
+             xmlns:c="using:AuraSense.UI.Controls"
+             xmlns:ui="using:AuraSense.UI"
+             x:Class="AuraSense.UI.Views.OverviewPage"
+             x:DataType="vm:MainViewModel">
+  <StackPanel Spacing="12" MaxWidth="680" HorizontalAlignment="Left">
+    <!-- Status -->
+    <Border Classes="card">
+      <Grid ColumnDefinitions="Auto,*,Auto">
+        <Border Width="48" Height="48" CornerRadius="24" Background="#14FFFFFF" Margin="0,0,16,0">
+          <TextBlock Classes="icon" Text="{Binding StateIcon}" FontSize="24" Foreground="{Binding StateBrush}" HorizontalAlignment="Center" />
+        </Border>
+        <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="3">
+          <TextBlock Text="{Binding StateTitle}" FontSize="19" FontWeight="SemiBold" />
+          <TextBlock Text="{Binding StateSubtitle}" Classes="caption" MaxLines="2" />
+        </StackPanel>
+        <ToggleSwitch Grid.Column="2" IsChecked="{Binding Engine.MonitoringEnabled}" VerticalAlignment="Center" Margin="16,0,0,0"
+                      ToolTip.Tip="Turn proximity lock and unlock on or off" />
+      </Grid>
+    </Border>
+
+    <!-- Device + signal -->
+    <Border Classes="card">
+      <Panel>
+        <StackPanel Spacing="16" IsVisible="{Binding HasTrackedDevice}">
+          <Grid ColumnDefinitions="Auto,*,Auto">
+            <TextBlock Classes="icon" Text="{Binding TrackedIcon}" FontSize="22" Foreground="{StaticResource SecondaryText}" Margin="0,0,14,0" />
+            <StackPanel Grid.Column="1" Spacing="2">
+              <TextBlock Text="{Binding TrackedName}" Classes="h3" />
+              <TextBlock Text="{Binding TrackedDetail}" Classes="caption" />
+            </StackPanel>
+            <c:SignalBars Grid.Column="2" Bars="{Binding TrackedBars}" Tint="{Binding StateBrush}" VerticalAlignment="Center" />
+          </Grid>
+          <StackPanel Spacing="6">
+            <c:SignalMeter Rssi="{Binding TrackedRssi}" Unlock="{Binding Engine.UnlockThresholdRssi}" Lock="{Binding Engine.LockThresholdRssi}" Tint="{Binding StateBrush}" />
+            <Grid ColumnDefinitions="*,*">
+              <TextBlock Text="{Binding LockText, StringFormat='Lock ≤ {0}'}" FontSize="11" Foreground="{StaticResource TertiaryText}" />
+              <TextBlock Grid.Column="1" Text="{Binding UnlockText, StringFormat='Unlock ≥ {0}'}" FontSize="11" Foreground="{StaticResource TertiaryText}" HorizontalAlignment="Right" />
+            </Grid>
+          </StackPanel>
+        </StackPanel>
+        <StackPanel Orientation="Horizontal" Spacing="10" IsVisible="{Binding !HasTrackedDevice}">
+          <TextBlock Classes="icon" Text="{x:Static ui:Icons.Phone}" Foreground="{StaticResource SecondaryText}" />
+          <TextBlock Text="{Binding NoDeviceText}" Foreground="{StaticResource SecondaryText}" FontSize="13" VerticalAlignment="Center" />
+        </StackPanel>
+      </Panel>
+    </Border>
+
+    <!-- Actions -->
+    <Grid ColumnDefinitions="*,10,*">
+      <Button Classes="accent wide" Command="{Binding LockNowCommand}">
+        <StackPanel Orientation="Horizontal" Spacing="8">
+          <TextBlock Classes="icon" FontSize="15" Text="{x:Static ui:Icons.Lock}" />
+          <TextBlock Text="Lock Now" />
+        </StackPanel>
+      </Button>
+      <Panel Grid.Column="2">
+        <Button Classes="wide" Command="{Binding PauseCommand}" IsVisible="{Binding IsNotPaused}">
+          <StackPanel Orientation="Horizontal" Spacing="8">
+            <TextBlock Classes="icon" FontSize="15" Text="{x:Static ui:Icons.Pause}" />
+            <TextBlock Text="Pause 30 min" />
+          </StackPanel>
+        </Button>
+        <Button Classes="wide" Command="{Binding ResumeCommand}" IsVisible="{Binding IsPaused}">
+          <StackPanel Orientation="Horizontal" Spacing="8">
+            <TextBlock Classes="icon" FontSize="15" Text="{x:Static ui:Icons.Play}" />
+            <TextBlock Text="Resume" />
+          </StackPanel>
+        </Button>
+      </Panel>
+    </Grid>
+
+    <TextBlock Text="{Binding IdleNote}" Classes="caption" FontSize="11" />
+  </StackPanel>
+</UserControl>

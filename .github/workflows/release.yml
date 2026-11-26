@@ -1,6 +1,8 @@
 name: Publish AuraSense Release
 
-# Builds AuraSense from source on macOS and publishes the DMG + zipped app for a version tag.
+# Builds AuraSense from source and publishes, for a version tag:
+#   macOS: the DMG + zipped app (macos-15 runner)
+#   Windows: AuraSense-Setup.exe (built on Ubuntu with MinGW-w64, .NET 8 and NSIS)
 # Push a tag that matches macos-host/Resources/Info.plist, e.g. CFBundleShortVersionString 1.1 -> tag v1.1
 on:
   push:
@@ -65,5 +67,48 @@ jobs:
           files: |
             releases/v1/AuraSense.dmg
             releases/v1/AuraSense.app.zip
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+  windows:
+    runs-on: ubuntu-24.04
+    env:
+      RELEASE_TAG: ${{ github.event_name == 'workflow_dispatch' && inputs.tag || github.ref_name }}
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event_name == 'workflow_dispatch' && inputs.tag || github.ref }}
+
+      - name: Verify the Windows version matches the tag
+        run: |
+          WIN_VERSION="$(sed -n 's:.*<AuraSenseVersion>\(.*\)</AuraSenseVersion>.*:\1:p' windows-host/Directory.Build.props)"
+          TAG_VERSION="${RELEASE_TAG#v}"
+          norm() { echo "$1" | awk -F. '{ printf "%d.%d.%d", $1, $2, $3 }'; }
+          echo "Windows version: ${WIN_VERSION} / tag version: ${TAG_VERSION}"
+          if [ "$(norm "${WIN_VERSION}")" != "$(norm "${TAG_VERSION}")" ]; then
+            echo "::error::AuraSenseVersion (${WIN_VERSION}) does not match tag ${RELEASE_TAG}"
+            exit 1
+          fi
+
+      - name: Install MinGW-w64 and NSIS
+        run: sudo apt-get update && sudo apt-get install -y mingw-w64 nsis
+
+      - name: Set up .NET 8
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: "8.0.x"
+
+      - name: Build, test and package AuraSense for Windows
+        run: windows-host/build.sh
+
+      - name: Attach the installer to the GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ env.RELEASE_TAG }}
+          name: AuraSense ${{ env.RELEASE_TAG }}
+          body_path: RELEASE_NOTES.md
+          fail_on_unmatched_files: true
+          files: windows-host/build/AuraSense-Setup.exe
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}

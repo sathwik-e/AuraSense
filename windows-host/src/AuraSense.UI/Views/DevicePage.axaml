@@ -1,0 +1,104 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:AuraSense.UI.ViewModels"
+             xmlns:c="using:AuraSense.UI.Controls"
+             xmlns:ui="using:AuraSense.UI"
+             x:Class="AuraSense.UI.Views.DevicePage"
+             x:DataType="vm:MainViewModel">
+  <StackPanel Spacing="12">
+    <Border Classes="card">
+      <StackPanel Spacing="14">
+        <Grid ColumnDefinitions="*,Auto">
+          <StackPanel Spacing="4">
+            <StackPanel Orientation="Horizontal" Spacing="10">
+              <TextBlock Text="Bluetooth Scanner" Classes="h2" />
+              <Border Classes="pill">
+                <StackPanel Orientation="Horizontal" Spacing="6">
+                  <TextBlock Classes="icon" FontSize="12" Text="{x:Static ui:Icons.Bluetooth}" />
+                  <TextBlock Text="{Binding Engine.BluetoothStateDescription}" FontSize="11.5" />
+                </StackPanel>
+              </Border>
+            </StackPanel>
+            <TextBlock Classes="caption" Text="Select the phone, watch, earbuds or Bluetooth tag that should unlock your PC when it is nearby." />
+            <StackPanel Orientation="Horizontal" Spacing="6" IsVisible="{Binding Engine.HasBoundDevice}">
+              <TextBlock Classes="icon" FontSize="13" Text="{x:Static ui:Icons.ShieldLock}" Foreground="{StaticResource SecondaryText}" />
+              <TextBlock Classes="caption" FontSize="11" Text="Changing or removing the trusted device needs a fresh AuraSense unlock and your Windows password." />
+            </StackPanel>
+          </StackPanel>
+          <Button Grid.Column="1" VerticalAlignment="Top" Command="{Binding UnbindCommand}" IsVisible="{Binding Engine.HasBoundDevice}">
+            <StackPanel Orientation="Horizontal" Spacing="6">
+              <TextBlock Classes="icon" FontSize="14" Text="{x:Static ui:Icons.DismissCircle}" />
+              <TextBlock Text="Unbind Current Key" />
+            </StackPanel>
+          </Button>
+        </Grid>
+
+        <Grid ColumnDefinitions="*,Auto,Auto" >
+          <TextBox Watermark="Filter by name, category or identifier…" Text="{Binding Search}" />
+          <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="6" Margin="14,0">
+            <TextBlock Text="Named only" FontSize="13" VerticalAlignment="Center" />
+            <ToggleSwitch IsChecked="{Binding Engine.OnlyShowNamedDevices}" />
+          </StackPanel>
+          <Button Grid.Column="2" Command="{Binding RefreshScanCommand}" ToolTip.Tip="Restart scanning">
+            <TextBlock Classes="icon" FontSize="15" Text="{x:Static ui:Icons.Refresh}" />
+          </Button>
+        </Grid>
+
+        <Border Classes="inset">
+          <Grid ColumnDefinitions="Auto,*,Auto">
+            <TextBlock Classes="icon" Text="{x:Static ui:Icons.Info}" Foreground="{StaticResource SecondaryText}" Margin="0,0,12,0" VerticalAlignment="Top" />
+            <TextBlock Grid.Column="1" Classes="caption"
+                       Text="Pair your phone with this PC first (Settings › Bluetooth &amp; devices › Add device, or Phone Link). Paired phones keep a stable identity; unpaired iPhones and Android phones change their Bluetooth address every few minutes, so AuraSense would lose them." />
+            <Button Grid.Column="2" Content="Bluetooth Settings" Command="{Binding OpenBluetoothCommand}" VerticalAlignment="Center" Margin="12,0,0,0" />
+          </Grid>
+        </Border>
+      </StackPanel>
+    </Border>
+
+    <TextBlock Classes="caption" Margin="4,4,0,0" IsVisible="{Binding NoDevices}"
+               Text="No devices yet. Wake your phone's screen, check Bluetooth is on, or switch off ‘Named only’ to see every nearby advertisement." />
+
+    <ItemsControl ItemsSource="{Binding Devices}">
+      <ItemsControl.ItemsPanel>
+        <ItemsPanelTemplate><StackPanel Spacing="4" /></ItemsPanelTemplate>
+      </ItemsControl.ItemsPanel>
+      <ItemsControl.ItemTemplate>
+        <DataTemplate x:DataType="vm:DeviceRow">
+          <Border Classes="card" Padding="16,12">
+            <Grid ColumnDefinitions="Auto,*,Auto,Auto">
+              <TextBlock Classes="icon" Text="{Binding Icon}" FontSize="22" Foreground="{StaticResource SecondaryText}" Margin="0,0,16,0" />
+              <StackPanel Grid.Column="1" Spacing="2" VerticalAlignment="Center">
+                <StackPanel Orientation="Horizontal" Spacing="8">
+                  <TextBlock Text="{Binding Name}" Classes="h3" TextTrimming="CharacterEllipsis" />
+                  <Border Classes="pill" Padding="7,1" IsVisible="{Binding IsPaired}"><TextBlock Text="Paired" FontSize="10.5" /></Border>
+                  <Border Classes="pill" Padding="7,1" IsVisible="{Binding IsBound}" Background="#33FFFFFF"><TextBlock Text="Active Key" FontSize="10.5" FontWeight="SemiBold" /></Border>
+                </StackPanel>
+                <TextBlock Text="{Binding Detail}" FontSize="12" Foreground="{StaticResource SecondaryText}" />
+                <TextBlock Text="{Binding Secondary}" FontSize="11" Foreground="{StaticResource TertiaryText}" />
+              </StackPanel>
+              <c:SignalBars Grid.Column="2" Bars="{Binding Bars}" Margin="12,0" VerticalAlignment="Center" />
+              <Panel Grid.Column="3" VerticalAlignment="Center">
+                <Button Content="Use This Device" IsVisible="{Binding !IsBound}"
+                        Command="{Binding $parent[ItemsControl].((vm:MainViewModel)DataContext).BindCommand}" CommandParameter="{Binding}" />
+                <TextBlock Classes="icon" Text="{x:Static ui:Icons.Check}" FontSize="20" IsVisible="{Binding IsBound}" Margin="8,0" />
+              </Panel>
+            </Grid>
+          </Border>
+        </DataTemplate>
+      </ItemsControl.ItemTemplate>
+    </ItemsControl>
+
+    <Border Classes="card" Margin="0,8,0,0">
+      <StackPanel Spacing="10">
+        <Grid ColumnDefinitions="*,Auto">
+          <StackPanel Spacing="2">
+            <TextBlock Text="Simulation Preview" Classes="h3" />
+            <TextBlock Classes="caption" Text="Moves the radar with a pretend signal. It never locks or unlocks your PC." />
+          </StackPanel>
+          <ToggleSwitch Grid.Column="1" IsChecked="{Binding Engine.IsSimulationMode}" />
+        </Grid>
+        <Slider Minimum="-100" Maximum="-35" Value="{Binding Engine.SimulatedRssi}" IsVisible="{Binding Engine.IsSimulationMode}" />
+      </StackPanel>
+    </Border>
+  </StackPanel>
+</UserControl>

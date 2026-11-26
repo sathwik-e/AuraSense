@@ -1,0 +1,156 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:AuraSense.UI.ViewModels"
+             xmlns:c="using:AuraSense.UI.Controls"
+             xmlns:ui="using:AuraSense.UI"
+             xmlns:core="using:AuraSense.Core"
+             x:Class="AuraSense.UI.Views.SoundPage"
+             x:DataType="vm:MainViewModel">
+  <UserControl.Styles>
+    <Style Selector="Button.tile">
+      <Setter Property="Padding" Value="0" />
+      <Setter Property="Background" Value="#0AFFFFFF" />
+      <Setter Property="BorderBrush" Value="#14FFFFFF" />
+      <Setter Property="BorderThickness" Value="1" />
+      <Setter Property="CornerRadius" Value="8" />
+      <Setter Property="HorizontalAlignment" Value="Stretch" />
+      <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+    </Style>
+    <Style Selector="Button.tile.selected">
+      <Setter Property="BorderBrush" Value="{DynamicResource SystemAccentColorLight2}" />
+      <Setter Property="BorderThickness" Value="2" />
+    </Style>
+  </UserControl.Styles>
+  <StackPanel Spacing="12" MaxWidth="760" HorizontalAlignment="Left">
+    <Border Classes="card">
+      <StackPanel Spacing="16">
+        <Grid ColumnDefinitions="*,Auto">
+          <TextBlock Text="Sounds" Classes="h2" />
+          <ToggleSwitch Grid.Column="1" IsChecked="{Binding Engine.PlaySoundEffects}" />
+        </Grid>
+        <StackPanel Spacing="6">
+          <TextBlock Text="Unlock Sound" FontSize="13.5" />
+          <TextBlock Classes="caption" FontSize="11" Text="Plays once Windows confirms AuraSense unlocked your PC." />
+          <Grid ColumnDefinitions="*,Auto">
+            <ComboBox HorizontalAlignment="Stretch" ItemsSource="{Binding SoundOptions}" SelectedItem="{Binding SelectedUnlockSound}" />
+            <Button Grid.Column="1" Margin="8,0,0,0" Command="{Binding PreviewUnlockSoundCommand}" ToolTip.Tip="Preview">
+              <TextBlock Classes="icon" FontSize="15" Text="{x:Static ui:Icons.Play}" />
+            </Button>
+          </Grid>
+        </StackPanel>
+        <StackPanel Spacing="6">
+          <TextBlock Text="Lock Sound" FontSize="13.5" />
+          <TextBlock Classes="caption" FontSize="11" Text="Plays when AuraSense locks your PC as you walk away." />
+          <Grid ColumnDefinitions="*,Auto">
+            <ComboBox HorizontalAlignment="Stretch" ItemsSource="{Binding SoundOptions}" SelectedItem="{Binding SelectedLockSound}" />
+            <Button Grid.Column="1" Margin="8,0,0,0" Command="{Binding PreviewLockSoundCommand}" ToolTip.Tip="Preview">
+              <TextBlock Classes="icon" FontSize="15" Text="{x:Static ui:Icons.Play}" />
+            </Button>
+          </Grid>
+        </StackPanel>
+        <Grid ColumnDefinitions="Auto,*,Auto" RowDefinitions="Auto,Auto">
+          <TextBlock Text="Volume" FontSize="13.5" VerticalAlignment="Center" Margin="0,0,16,0" />
+          <Slider Grid.Column="1" Minimum="0" Maximum="1" Value="{Binding Volume}" />
+          <TextBlock Grid.Column="2" Text="{Binding VolumeText}" Width="44" TextAlignment="Right" VerticalAlignment="Center" Foreground="{StaticResource SecondaryText}" />
+          <TextBlock Grid.Row="1" Text="Long sounds fade after" FontSize="13.5" VerticalAlignment="Center" Margin="0,0,16,0" />
+          <Slider Grid.Row="1" Grid.Column="1" Minimum="2" Maximum="30" TickFrequency="1" IsSnapToTickEnabled="True" Value="{Binding MaxPlayback}" />
+          <TextBlock Grid.Row="1" Grid.Column="2" Text="{Binding MaxPlaybackText}" Width="44" TextAlignment="Right" VerticalAlignment="Center" Foreground="{StaticResource SecondaryText}" />
+        </Grid>
+      </StackPanel>
+    </Border>
+
+    <Border Classes="card">
+      <StackPanel Spacing="12">
+        <Grid ColumnDefinitions="*,Auto">
+          <StackPanel Spacing="3">
+            <TextBlock Text="Your Sounds" Classes="h2" />
+            <TextBlock Classes="caption" FontSize="11" Text="Add a song or sound file (MP3, M4A, WAV, WMA, up to 60 MB). AuraSense copies it to %APPDATA%\AuraSense\Sounds." />
+          </StackPanel>
+          <Button Grid.Column="1" VerticalAlignment="Top" Command="{Binding AddSoundCommand}">
+            <StackPanel Orientation="Horizontal" Spacing="6">
+              <TextBlock Classes="icon" FontSize="14" Text="{x:Static ui:Icons.Add}" />
+              <TextBlock Text="Add Sound…" />
+            </StackPanel>
+          </Button>
+        </Grid>
+        <TextBlock Classes="caption" Text="{Binding SoundMessage}" IsVisible="{Binding SoundMessage, Converter={x:Static ui:Converters.NotEmpty}}" />
+        <ItemsControl ItemsSource="{Binding CustomSounds}">
+          <ItemsControl.ItemTemplate>
+            <DataTemplate x:DataType="ui:SoundOption">
+              <Grid ColumnDefinitions="Auto,*,Auto" Margin="0,3">
+                <TextBlock Classes="icon" FontSize="15" Text="{x:Static ui:Icons.Music}" Margin="0,0,10,0" Foreground="{StaticResource SecondaryText}" />
+                <TextBlock Grid.Column="1" Text="{Binding Name}" VerticalAlignment="Center" />
+                <Button Grid.Column="2" Command="{Binding $parent[ItemsControl].((vm:MainViewModel)DataContext).DeleteSoundCommand}" CommandParameter="{Binding}" ToolTip.Tip="Remove">
+                  <TextBlock Classes="icon" FontSize="14" Text="{x:Static ui:Icons.Delete}" />
+                </Button>
+              </Grid>
+            </DataTemplate>
+          </ItemsControl.ItemTemplate>
+        </ItemsControl>
+      </StackPanel>
+    </Border>
+
+    <Border Classes="card">
+      <StackPanel Spacing="14">
+        <Grid ColumnDefinitions="*,Auto">
+          <StackPanel Spacing="3">
+            <TextBlock Text="Unlock Animation" Classes="h2" />
+            <TextBlock Classes="caption" FontSize="11" Text="Plays on every display when AuraSense unlocks your PC. It never blocks clicks or typing, and becomes a simple fade when Windows animation effects are off." />
+          </StackPanel>
+          <ToggleSwitch Grid.Column="1" IsChecked="{Binding ShowUnlockAnimation}" VerticalAlignment="Top" />
+        </Grid>
+        <UniformGrid Columns="3" >
+          <Button Classes="tile" Classes.selected="{Binding IsEclipse}" Margin="0,0,6,0"
+                  Command="{Binding SelectAnimationCommand}" CommandParameter="{x:Static core:UnlockAnimationStyle.Eclipse}">
+            <StackPanel>
+              <Border Height="120" CornerRadius="7,7,0,0" ClipToBounds="True" Background="#3A4E78">
+                <c:SceneControl StyleKind="Eclipse" StillTime="0.9" DeviceName="" />
+              </Border>
+              <StackPanel Margin="12,10" Spacing="2">
+                <TextBlock Text="Eclipse" FontWeight="SemiBold" />
+                <TextBlock Classes="caption" FontSize="11" Text="The AuraSense ring blooms and ripples outward." />
+              </StackPanel>
+            </StackPanel>
+          </Button>
+          <Button Classes="tile" Classes.selected="{Binding IsAperture}" Margin="3,0"
+                  Command="{Binding SelectAnimationCommand}" CommandParameter="{x:Static core:UnlockAnimationStyle.Aperture}">
+            <StackPanel>
+              <Border Height="120" CornerRadius="7,7,0,0" ClipToBounds="True" Background="#3A4E78">
+                <c:SceneControl StyleKind="Aperture" StillTime="0.62" />
+              </Border>
+              <StackPanel Margin="12,10" Spacing="2">
+                <TextBlock Text="Aperture" FontWeight="SemiBold" />
+                <TextBlock Classes="caption" FontSize="11" Text="A camera iris spins open to reveal your desktop." />
+              </StackPanel>
+            </StackPanel>
+          </Button>
+          <Button Classes="tile" Classes.selected="{Binding IsStardust}" Margin="6,0,0,0"
+                  Command="{Binding SelectAnimationCommand}" CommandParameter="{x:Static core:UnlockAnimationStyle.Stardust}">
+            <StackPanel>
+              <Border Height="120" CornerRadius="7,7,0,0" ClipToBounds="True" Background="#3A4E78">
+                <c:SceneControl StyleKind="Stardust" StillTime="0.95" />
+              </Border>
+              <StackPanel Margin="12,10" Spacing="2">
+                <TextBlock Text="Stardust" FontWeight="SemiBold" />
+                <TextBlock Classes="caption" FontSize="11" Text="Light spirals into a ring, then bursts into sparks." />
+              </StackPanel>
+            </StackPanel>
+          </Button>
+        </UniformGrid>
+        <Grid ColumnDefinitions="*,Auto">
+          <StackPanel Spacing="3">
+            <TextBlock Text="Also play when I unlock manually" FontSize="13.5" />
+            <TextBlock Classes="caption" FontSize="11" Text="Use the sound and animation for PIN, Windows Hello and typed-password unlocks too." />
+          </StackPanel>
+          <ToggleSwitch Grid.Column="1" IsChecked="{Binding CelebrateManualUnlocks}" VerticalAlignment="Center" />
+        </Grid>
+        <Button Command="{Binding PreviewCelebrationCommand}">
+          <StackPanel Orientation="Horizontal" Spacing="6">
+            <TextBlock Classes="icon" FontSize="14" Text="{x:Static ui:Icons.Sparkle}" />
+            <TextBlock Text="Preview Sound + Animation" />
+          </StackPanel>
+        </Button>
+      </StackPanel>
+    </Border>
+  </StackPanel>
+</UserControl>

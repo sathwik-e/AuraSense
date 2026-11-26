@@ -1,0 +1,113 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:vm="using:AuraSense.UI.ViewModels"
+        xmlns:v="using:AuraSense.UI.Views"
+        xmlns:c="using:AuraSense.UI.Controls"
+        xmlns:ui="using:AuraSense.UI"
+        x:Class="AuraSense.UI.Views.MainWindow"
+        x:DataType="vm:MainViewModel"
+        Title="AuraSense"
+        Icon="/Assets/AppIcon.png"
+        Width="1080" Height="740" MinWidth="860" MinHeight="580"
+        WindowStartupLocation="CenterScreen"
+        ExtendClientAreaToDecorationsHint="True"
+        ExtendClientAreaChromeHints="PreferSystemChrome"
+        ExtendClientAreaTitleBarHeightHint="44"
+        TransparencyLevelHint="Mica, None"
+        Background="Transparent">
+  <Panel x:Name="Root" Background="#202020">
+    <Grid RowDefinitions="44,*">
+      <!-- Title bar (system caption buttons are drawn by Windows on the right) -->
+      <StackPanel Orientation="Horizontal" Spacing="10" Margin="16,0,0,0" VerticalAlignment="Center" IsHitTestVisible="False">
+        <c:LogoControl Width="18" Height="18" />
+        <TextBlock Text="AuraSense" FontSize="12" VerticalAlignment="Center" />
+        <TextBlock Text="{Binding Host.Version, StringFormat='v{0}'}" FontSize="12" Foreground="{StaticResource TertiaryText}" VerticalAlignment="Center" />
+      </StackPanel>
+
+      <!-- Dashboard -->
+      <Grid Grid.Row="1" ColumnDefinitions="264,*" IsVisible="{Binding ShowDashboard}">
+        <DockPanel>
+          <StackPanel DockPanel.Dock="Top" Orientation="Horizontal" Spacing="12" Margin="20,8,16,16">
+            <c:LogoControl Width="40" Height="40" />
+            <StackPanel VerticalAlignment="Center" Spacing="1">
+              <StackPanel Orientation="Horizontal" Spacing="4">
+                <TextBlock Text="ΛURΛ" FontSize="15" FontWeight="Light" LetterSpacing="3" />
+                <TextBlock Text="SENSE" FontSize="15" FontWeight="Light" LetterSpacing="3" Foreground="{StaticResource SecondaryText}" />
+              </StackPanel>
+              <TextBlock Text="Proximity lock for Windows" FontSize="11" Foreground="{StaticResource TertiaryText}" />
+            </StackPanel>
+          </StackPanel>
+
+          <Border DockPanel.Dock="Bottom" Padding="18,12,18,18">
+            <StackPanel Spacing="10">
+              <StackPanel Orientation="Horizontal" Spacing="8">
+                <Ellipse Width="8" Height="8" Fill="{Binding SidebarStatusOk, Converter={x:Static ui:Converters.OkBrush}}" VerticalAlignment="Center" />
+                <TextBlock Text="{Binding SidebarStatus}" FontSize="12" Foreground="{StaticResource SecondaryText}" />
+              </StackPanel>
+              <Button Classes="wide" Command="{Binding OpenSetupCommand}">
+                <StackPanel Orientation="Horizontal" Spacing="8">
+                  <TextBlock Classes="icon" FontSize="14" Text="{x:Static ui:Icons.Options}" />
+                  <TextBlock Text="Guided Setup" FontSize="13" />
+                </StackPanel>
+              </Button>
+            </StackPanel>
+          </Border>
+
+          <ListBox Classes="nav" ItemsSource="{Binding NavItems}" SelectedItem="{Binding SelectedNav}">
+            <ListBox.ItemTemplate>
+              <DataTemplate x:DataType="vm:NavItem">
+                <Grid ColumnDefinitions="3,*" Height="38">
+                  <Border Classes="indicator" Width="3" Height="16" CornerRadius="2" Background="{DynamicResource SystemAccentColorLight2}" VerticalAlignment="Center" />
+                  <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="14" Margin="12,0">
+                    <TextBlock Classes="icon" Text="{Binding Icon}" FontSize="18" />
+                    <TextBlock Text="{Binding Title}" FontSize="13.5" VerticalAlignment="Center" Foreground="#E6FFFFFF" />
+                  </StackPanel>
+                </Grid>
+              </DataTemplate>
+            </ListBox.ItemTemplate>
+          </ListBox>
+        </DockPanel>
+
+        <Border Grid.Column="1" Background="{StaticResource LayerBrush}" BorderBrush="#10FFFFFF" BorderThickness="1,1,0,0" CornerRadius="8,0,0,0">
+          <DockPanel>
+            <Grid DockPanel.Dock="Top" ColumnDefinitions="*,Auto" Margin="36,26,36,10">
+              <TextBlock Classes="h1" Text="{Binding PageTitle}" />
+              <Button Grid.Column="1" Classes="accent" Command="{Binding LockNowCommand}" VerticalAlignment="Center" ToolTip.Tip="Immediately lock this PC">
+                <StackPanel Orientation="Horizontal" Spacing="8">
+                  <TextBlock Classes="icon" FontSize="15" Text="{x:Static ui:Icons.Lock}" />
+                  <TextBlock Text="Lock PC" />
+                </StackPanel>
+              </Button>
+            </Grid>
+
+            <Border DockPanel.Dock="Top" Classes="banner" Margin="36,6,36,8" IsVisible="{Binding ShowBanner}">
+              <Grid ColumnDefinitions="Auto,*,Auto">
+                <TextBlock Classes="icon" Text="{x:Static ui:Icons.ShieldLock}" Foreground="{StaticResource AttentionBrush}" FontSize="20" Margin="0,0,12,0" />
+                <StackPanel Grid.Column="1" VerticalAlignment="Center">
+                  <TextBlock Text="{Binding BannerTitle}" FontWeight="SemiBold" FontSize="13" />
+                  <TextBlock Text="Automatic unlock is paused until this is fixed." Classes="caption" />
+                </StackPanel>
+                <Button Grid.Column="2" Content="Open Setup" Command="{Binding OpenSetupCommand}" VerticalAlignment="Center" />
+              </Grid>
+            </Border>
+
+            <ScrollViewer HorizontalScrollBarVisibility="Disabled">
+              <Panel Margin="36,8,36,36" MaxWidth="860" HorizontalAlignment="Left">
+                <v:OverviewPage IsVisible="{Binding CurrentPage, Converter={x:Static ui:Converters.PageIs}, ConverterParameter={x:Static vm:Page.Overview}}" />
+                <v:DevicePage IsVisible="{Binding CurrentPage, Converter={x:Static ui:Converters.PageIs}, ConverterParameter={x:Static vm:Page.Device}}" />
+                <v:RangePage IsVisible="{Binding CurrentPage, Converter={x:Static ui:Converters.PageIs}, ConverterParameter={x:Static vm:Page.Range}}" />
+                <v:PasswordPage IsVisible="{Binding CurrentPage, Converter={x:Static ui:Converters.PageIs}, ConverterParameter={x:Static vm:Page.Password}}" />
+                <v:SoundPage IsVisible="{Binding CurrentPage, Converter={x:Static ui:Converters.PageIs}, ConverterParameter={x:Static vm:Page.Sound}}" />
+                <v:PhonePage IsVisible="{Binding CurrentPage, Converter={x:Static ui:Converters.PageIs}, ConverterParameter={x:Static vm:Page.Phone}}" />
+                <v:ActivityPage IsVisible="{Binding CurrentPage, Converter={x:Static ui:Converters.PageIs}, ConverterParameter={x:Static vm:Page.Activity}}" />
+              </Panel>
+            </ScrollViewer>
+          </DockPanel>
+        </Border>
+      </Grid>
+
+      <!-- Guided setup takes over the window until it has been finished once -->
+      <v:SetupView Grid.Row="1" IsVisible="{Binding ShowSetup}" />
+    </Grid>
+  </Panel>
+</Window>

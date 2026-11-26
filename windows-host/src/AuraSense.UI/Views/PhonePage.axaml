@@ -1,0 +1,98 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:AuraSense.UI.ViewModels"
+             xmlns:ui="using:AuraSense.UI"
+             x:Class="AuraSense.UI.Views.PhonePage"
+             x:DataType="vm:MainViewModel">
+  <StackPanel Spacing="12" MaxWidth="760" HorizontalAlignment="Left">
+    <Border Classes="card">
+      <Grid ColumnDefinitions="*,Auto">
+        <StackPanel Spacing="4">
+          <TextBlock Text="Unlock from your phone" Classes="h2" />
+          <TextBlock Classes="caption" Text="Your phone can unlock this PC over Wi-Fi with this PC's private pairing token, and only from the Windows lock screen. Windows doesn't let apps fill its secure password prompts (UAC, Windows Security), so requests on an unlocked PC are refused." />
+          <StackPanel Orientation="Horizontal" Spacing="8" Margin="0,6,0,0">
+            <Ellipse Width="8" Height="8" Fill="{Binding Bridge.IsListening, Converter={x:Static ui:Converters.OkBrush}}" VerticalAlignment="Center" />
+            <TextBlock Text="{Binding Bridge.ListenerStatus}" FontSize="12" Foreground="{StaticResource SecondaryText}" />
+          </StackPanel>
+        </StackPanel>
+        <ToggleSwitch Grid.Column="1" IsChecked="{Binding Bridge.IsEnabled}" VerticalAlignment="Top" />
+      </Grid>
+    </Border>
+
+    <Border Classes="card">
+      <Grid ColumnDefinitions="Auto,*">
+        <Border Background="White" CornerRadius="8" Padding="8" VerticalAlignment="Top" Margin="0,0,20,0">
+          <Image Width="150" Height="150" Source="{Binding QrBitmap}" RenderOptions.BitmapInterpolationMode="None" />
+        </Border>
+        <StackPanel Grid.Column="1" Spacing="10">
+          <TextBlock Text="Simple Phone Setup" Classes="h3" />
+          <TextBlock Classes="caption" Text="1. Scan the code with your phone's camera while it's on the same Wi-Fi as this PC." />
+          <TextBlock Classes="caption" Text="2. iPhone: Safari › Share › Add to Home Screen. Android: Chrome › ⋮ › Add to Home screen." />
+          <TextBlock Classes="caption" Text="3. On the lock screen, open the icon: the PC unlocks once." />
+          <Border Classes="inset" Padding="10,8">
+            <TextBlock Classes="mono" Text="{Binding Bridge.PageUrl}" TextWrapping="Wrap" Foreground="{StaticResource SecondaryText}" />
+          </Border>
+          <StackPanel Orientation="Horizontal" Spacing="8">
+            <Button Command="{Binding CopyPageUrlCommand}">
+              <StackPanel Orientation="Horizontal" Spacing="6">
+                <TextBlock Classes="icon" FontSize="14" Text="{x:Static ui:Icons.Copy}" />
+                <TextBlock Text="Copy Bookmark Link" />
+              </StackPanel>
+            </Button>
+            <Button Command="{Binding TestBridgeCommand}" Content="Test Now" />
+          </StackPanel>
+          <TextBlock Classes="caption" Text="{Binding CopyMessage}" IsVisible="{Binding CopyMessage, Converter={x:Static ui:Converters.NotEmpty}}" />
+          <TextBlock Classes="caption" Text="{Binding BridgeTestResult}" IsVisible="{Binding BridgeTestResult, Converter={x:Static ui:Converters.NotEmpty}}" />
+        </StackPanel>
+      </Grid>
+    </Border>
+
+    <Border Classes="card">
+      <StackPanel Spacing="12">
+        <TextBlock Text="Shortcuts &amp; Pairing Token" Classes="h3" />
+        <TextBlock Classes="caption" Text="iOS Shortcuts: Get Contents of URL with the address below, Method POST, and a header X-AuraSense-Token set to the token. Android: any HTTP shortcut app works the same way." />
+        <Grid ColumnDefinitions="Auto,*" RowDefinitions="Auto,Auto" >
+          <TextBlock Text="Address" FontSize="12" Foreground="{StaticResource TertiaryText}" Margin="0,4,16,4" VerticalAlignment="Center" />
+          <TextBlock Grid.Column="1" Classes="mono" Text="{Binding Bridge.ApiBaseUrl}" VerticalAlignment="Center" />
+          <TextBlock Grid.Row="1" Text="Token" FontSize="12" Foreground="{StaticResource TertiaryText}" Margin="0,4,16,4" VerticalAlignment="Center" />
+          <TextBlock Grid.Row="1" Grid.Column="1" Classes="mono" Text="{Binding MaskedToken}" VerticalAlignment="Center" />
+        </Grid>
+        <StackPanel Orientation="Horizontal" Spacing="8">
+          <Button Command="{Binding CopyApiUrlCommand}" Content="Copy Address" />
+          <Button Command="{Binding CopyTokenCommand}" Content="Copy Token" />
+          <Button Command="{Binding RegenerateTokenCommand}">
+            <StackPanel Orientation="Horizontal" Spacing="6">
+              <TextBlock Classes="icon" FontSize="14" Text="{x:Static ui:Icons.Sync}" />
+              <TextBlock Text="Regenerate Token" />
+            </StackPanel>
+          </Button>
+        </StackPanel>
+        <TextBlock Classes="caption" FontSize="11" Foreground="{StaticResource AttentionBrush}"
+                   Text="Keep this secret: anyone on your network with the token can ask AuraSense to unlock this PC. Regenerating it immediately invalidates existing bookmarks and Shortcuts." />
+      </StackPanel>
+    </Border>
+
+    <Border Classes="card">
+      <StackPanel Spacing="16">
+        <Grid ColumnDefinitions="*,Auto">
+          <StackPanel Spacing="3">
+            <TextBlock Text="Only unlock when my Bluetooth device is in range" FontSize="13.5" />
+            <TextBlock Classes="caption" FontSize="11" Text="On by default: requests are refused unless your bound device was seen recently with a usable signal." />
+          </StackPanel>
+          <ToggleSwitch Grid.Column="1" IsChecked="{Binding Bridge.RequireDeviceInRange}" VerticalAlignment="Center" />
+        </Grid>
+        <Grid ColumnDefinitions="*,Auto">
+          <StackPanel Spacing="3">
+            <TextBlock Text="Unlock when my iPhone unlocks nearby" FontSize="13.5" />
+            <TextBlock Classes="caption" FontSize="11" Text="Watches the bound iPhone's Bluetooth Continuity signal: when Face ID unlocks it close to the PC, the PC unlocks too." />
+          </StackPanel>
+          <ToggleSwitch Grid.Column="1" IsChecked="{Binding Bridge.AllowContinuityWake}" VerticalAlignment="Center" />
+        </Grid>
+        <StackPanel Spacing="2">
+          <TextBlock Text="Last event" FontSize="12" Foreground="{StaticResource TertiaryText}" />
+          <TextBlock Text="{Binding Bridge.LastEvent}" Classes="caption" />
+        </StackPanel>
+      </StackPanel>
+    </Border>
+  </StackPanel>
+</UserControl>

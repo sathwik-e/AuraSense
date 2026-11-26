@@ -1,0 +1,77 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:vm="using:AuraSense.UI.ViewModels"
+        xmlns:c="using:AuraSense.UI.Controls"
+        xmlns:ui="using:AuraSense.UI"
+        x:Class="AuraSense.UI.Views.TrayFlyout"
+        x:DataType="vm:MainViewModel"
+        Width="340" SizeToContent="Height"
+        SystemDecorations="None" CanResize="False" ShowInTaskbar="False" Topmost="True"
+        TransparencyLevelHint="AcrylicBlur, None" Background="Transparent">
+  <Border x:Name="Shell" Background="#F0242424" BorderBrush="#26FFFFFF" BorderThickness="1" CornerRadius="8" Padding="16">
+    <StackPanel Spacing="12">
+      <Grid ColumnDefinitions="Auto,*,Auto">
+        <c:LogoControl Width="26" Height="26" Margin="0,0,10,0" />
+        <TextBlock Grid.Column="1" Text="AuraSense" FontWeight="SemiBold" FontSize="14" VerticalAlignment="Center" />
+        <ToggleSwitch Grid.Column="2" IsChecked="{Binding Engine.MonitoringEnabled}" ToolTip.Tip="Protection" />
+      </Grid>
+
+      <Border Classes="inset">
+        <Grid ColumnDefinitions="Auto,*">
+          <TextBlock Classes="icon" Text="{Binding StateIcon}" Foreground="{Binding StateBrush}" FontSize="22" Margin="0,0,12,0" VerticalAlignment="Top" />
+          <StackPanel Grid.Column="1" Spacing="3">
+            <TextBlock Text="{Binding StateTitle}" FontWeight="SemiBold" FontSize="13.5" />
+            <TextBlock Text="{Binding StateSubtitle}" Classes="caption" FontSize="11" MaxLines="3" />
+            <StackPanel Orientation="Horizontal" Spacing="8" IsVisible="{Binding HasTrackedDevice}" Margin="0,4,0,0">
+              <c:SignalBars Bars="{Binding TrackedBars}" Tint="{Binding StateBrush}" />
+              <TextBlock Text="{Binding TrackedName}" FontSize="11.5" VerticalAlignment="Center" />
+            </StackPanel>
+          </StackPanel>
+        </Grid>
+      </Border>
+
+      <Grid ColumnDefinitions="*,8,*">
+        <Button Classes="accent wide" Command="{Binding LockNowCommand}">
+          <StackPanel Orientation="Horizontal" Spacing="6">
+            <TextBlock Classes="icon" FontSize="14" Text="{x:Static ui:Icons.Lock}" />
+            <TextBlock Text="Lock Now" />
+          </StackPanel>
+        </Button>
+        <Panel Grid.Column="2">
+          <Button Classes="wide" Command="{Binding PauseCommand}" IsVisible="{Binding IsNotPaused}" Content="Pause 30m" />
+          <Button Classes="wide" Command="{Binding ResumeCommand}" IsVisible="{Binding IsPaused}" Content="Resume" />
+        </Panel>
+      </Grid>
+
+      <StackPanel Spacing="2">
+        <Button x:Name="OpenButton" Classes="wide" HorizontalContentAlignment="Left" Background="Transparent">
+          <StackPanel Orientation="Horizontal" Spacing="10">
+            <TextBlock Classes="icon" FontSize="15" Text="{x:Static ui:Icons.Window}" />
+            <TextBlock Text="Open AuraSense…" />
+          </StackPanel>
+        </Button>
+        <Button Classes="wide" HorizontalContentAlignment="Left" Background="Transparent" Command="{Binding CheckUpdatesCommand}">
+          <StackPanel Orientation="Horizontal" Spacing="10">
+            <TextBlock Classes="icon" FontSize="15" Text="{x:Static ui:Icons.Download}" />
+            <TextBlock Text="Check for Updates…" />
+          </StackPanel>
+        </Button>
+        <Button x:Name="QuitButton" Classes="wide" HorizontalContentAlignment="Left" Background="Transparent">
+          <StackPanel Orientation="Horizontal" Spacing="10">
+            <TextBlock Classes="icon" FontSize="15" Text="{x:Static ui:Icons.Dismiss}" />
+            <StackPanel>
+              <TextBlock Text="Quit AuraSense" />
+              <TextBlock Text="Protection keeps running in the background" FontSize="10.5" Foreground="{StaticResource TertiaryText}" />
+            </StackPanel>
+          </StackPanel>
+        </Button>
+        <Button Classes="wide" HorizontalContentAlignment="Left" Background="Transparent" Command="{Binding StopCompletelyCommand}">
+          <StackPanel Orientation="Horizontal" Spacing="10">
+            <TextBlock Classes="icon" FontSize="15" Text="{x:Static ui:Icons.Power}" />
+            <TextBlock Text="Stop Completely…" />
+          </StackPanel>
+        </Button>
+      </StackPanel>
+    </StackPanel>
+  </Border>
+</Window>

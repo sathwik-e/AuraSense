@@ -1,0 +1,21 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- The AuraSense service (LocalSystem). Holds the Windows password as an LSA secret, verifies
+       passwords against Windows, brokers unlock requests to the lock-screen credential provider,
+       keeps the trusted-device record out of the user's reach, and relaunches AuraSense.exe. -->
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net8.0-windows</TargetFramework>
+    <RuntimeIdentifier>win-x64</RuntimeIdentifier>
+    <AssemblyName>AuraSense.Service</AssemblyName>
+    <RootNamespace>AuraSense.Service</RootNamespace>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+    <ApplicationIcon>..\..\assets\AuraSense.ico</ApplicationIcon>
+    <SatelliteResourceLanguages>en</SatelliteResourceLanguages>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="System.ServiceProcess.ServiceController" Version="8.0.1" />
+  </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\AuraSense.Core\AuraSense.Core.csproj" />
+  </ItemGroup>
+</Project>

@@ -1,0 +1,166 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:AuraSense.UI.ViewModels"
+             xmlns:c="using:AuraSense.UI.Controls"
+             xmlns:ui="using:AuraSense.UI"
+             x:Class="AuraSense.UI.Views.SetupView"
+             x:DataType="vm:MainViewModel">
+  <UserControl.Styles>
+    <Style Selector="Border.step">
+      <Setter Property="Height" Value="3" />
+      <Setter Property="CornerRadius" Value="2" />
+      <Setter Property="Background" Value="{DynamicResource SystemAccentColorLight2}" />
+      <Setter Property="Opacity" Value="0.25" />
+    </Style>
+    <Style Selector="Border.step.done">
+      <Setter Property="Opacity" Value="1" />
+    </Style>
+  </UserControl.Styles>
+  <Grid RowDefinitions="Auto,*,Auto" Margin="48,8,48,28" MaxWidth="820">
+    <!-- Header + step indicator -->
+    <StackPanel Spacing="18">
+      <StackPanel Orientation="Horizontal" Spacing="16">
+        <c:LogoControl Width="56" Height="56" />
+        <StackPanel VerticalAlignment="Center" Spacing="3">
+          <TextBlock Text="Set up AuraSense" Classes="h1" FontSize="26" />
+          <TextBlock Classes="caption" Text="Proximity lock and unlock for Windows in three short steps." />
+        </StackPanel>
+      </StackPanel>
+      <Grid ColumnDefinitions="*,*,*">
+        <StackPanel Spacing="6" Margin="0,0,8,0">
+          <Border Height="3" CornerRadius="2" Background="{DynamicResource SystemAccentColorLight2}" />
+          <TextBlock Text="1  Components" FontSize="12" Foreground="{StaticResource SecondaryText}" />
+        </StackPanel>
+        <StackPanel Grid.Column="1" Spacing="6" Margin="4,0">
+          <Border Classes="step" Classes.done="{Binding !IsStep0}" />
+          <TextBlock Text="2  Device" FontSize="12" Foreground="{StaticResource SecondaryText}" />
+        </StackPanel>
+        <StackPanel Grid.Column="2" Spacing="6" Margin="8,0,0,0">
+          <Border Classes="step" Classes.done="{Binding IsStep2}" />
+          <TextBlock Text="3  Password" FontSize="12" Foreground="{StaticResource SecondaryText}" />
+        </StackPanel>
+      </Grid>
+    </StackPanel>
+
+    <ScrollViewer Grid.Row="1" Margin="0,20,0,16" HorizontalScrollBarVisibility="Disabled">
+      <Panel>
+        <!-- Step 1: components -->
+        <StackPanel Spacing="12" IsVisible="{Binding IsStep0}">
+          <TextBlock Classes="caption" Text="AuraSense needs its service, its lock-screen component and Bluetooth. The installer sets up the first two; this step updates by itself." />
+          <Border Classes="card">
+            <Grid ColumnDefinitions="Auto,*">
+              <TextBlock Classes="icon" FontSize="22" Text="{Binding ServiceOk, Converter={x:Static ui:Converters.OkIcon}}" Foreground="{Binding ServiceOk, Converter={x:Static ui:Converters.OkBrush}}" Margin="0,0,16,0" />
+              <StackPanel Grid.Column="1" Spacing="2">
+                <TextBlock Text="AuraSense Service" Classes="h3" />
+                <TextBlock Classes="caption" Text="{Binding ServiceText}" />
+              </StackPanel>
+            </Grid>
+          </Border>
+          <Border Classes="card">
+            <Grid ColumnDefinitions="Auto,*">
+              <TextBlock Classes="icon" FontSize="22" Text="{Binding ProviderOk, Converter={x:Static ui:Converters.OkIcon}}" Foreground="{Binding ProviderOk, Converter={x:Static ui:Converters.OkBrush}}" Margin="0,0,16,0" />
+              <StackPanel Grid.Column="1" Spacing="2">
+                <TextBlock Text="Lock-screen component" Classes="h3" />
+                <TextBlock Classes="caption" Text="{Binding ProviderText}" />
+              </StackPanel>
+            </Grid>
+          </Border>
+          <Border Classes="card">
+            <Grid ColumnDefinitions="Auto,*,Auto">
+              <TextBlock Classes="icon" FontSize="22" Text="{Binding BluetoothOn, Converter={x:Static ui:Converters.OkIcon}}" Foreground="{Binding BluetoothOn, Converter={x:Static ui:Converters.OkBrush}}" Margin="0,0,16,0" />
+              <StackPanel Grid.Column="1" Spacing="2">
+                <TextBlock Text="Bluetooth" Classes="h3" />
+                <TextBlock Classes="caption" Text="{Binding Engine.BluetoothStateDescription}" />
+              </StackPanel>
+              <Button Grid.Column="2" Content="Open Settings…" Command="{Binding OpenBluetoothCommand}" VerticalAlignment="Center" />
+            </Grid>
+          </Border>
+        </StackPanel>
+
+        <!-- Step 2: device + desk scan -->
+        <StackPanel Spacing="12" IsVisible="{Binding IsStep1}">
+          <TextBlock Classes="caption" Text="{Binding SetupDeviceHint}" />
+          <Border Classes="inset">
+            <Grid ColumnDefinitions="*,Auto">
+              <TextBlock Classes="caption" FontSize="11.5" Text="Pair your phone in Settings › Bluetooth &amp; devices first. Unpaired phones change their Bluetooth address every few minutes." />
+              <Button Grid.Column="1" Content="Bluetooth Settings" Command="{Binding OpenBluetoothCommand}" Margin="12,0,0,0" VerticalAlignment="Center" />
+            </Grid>
+          </Border>
+          <ItemsControl ItemsSource="{Binding Devices}" MaxHeight="230">
+            <ItemsControl.ItemsPanel>
+              <ItemsPanelTemplate><StackPanel Spacing="4" /></ItemsPanelTemplate>
+            </ItemsControl.ItemsPanel>
+            <ItemsControl.ItemTemplate>
+              <DataTemplate x:DataType="vm:DeviceRow">
+                <Border Classes="card" Padding="14,9">
+                  <Grid ColumnDefinitions="Auto,*,Auto,Auto">
+                    <TextBlock Classes="icon" Text="{Binding Icon}" FontSize="20" Foreground="{StaticResource SecondaryText}" Margin="0,0,14,0" />
+                    <StackPanel Grid.Column="1" VerticalAlignment="Center">
+                      <TextBlock Text="{Binding Name}" FontWeight="SemiBold" FontSize="13" />
+                      <TextBlock Text="{Binding Detail}" FontSize="11.5" Foreground="{StaticResource SecondaryText}" />
+                    </StackPanel>
+                    <c:SignalBars Grid.Column="2" Bars="{Binding Bars}" Margin="10,0" VerticalAlignment="Center" />
+                    <Panel Grid.Column="3" VerticalAlignment="Center">
+                      <Button Content="Select" IsVisible="{Binding !IsBound}"
+                              Command="{Binding $parent[ItemsControl].((vm:MainViewModel)DataContext).BindCommand}" CommandParameter="{Binding}" />
+                      <TextBlock Classes="icon" Text="{x:Static ui:Icons.Check}" FontSize="20" IsVisible="{Binding IsBound}" Margin="8,0" />
+                    </Panel>
+                  </Grid>
+                </Border>
+              </DataTemplate>
+            </ItemsControl.ItemTemplate>
+          </ItemsControl>
+          <Border Classes="card" IsVisible="{Binding Engine.HasBoundDevice}">
+            <StackPanel Spacing="10">
+              <Grid ColumnDefinitions="*,Auto">
+                <StackPanel Spacing="2">
+                  <TextBlock Text="Desk signal scan" Classes="h3" />
+                  <TextBlock Classes="caption" Text="{Binding Engine.DeskCalibrationSummary}" />
+                </StackPanel>
+                <Panel Grid.Column="1" VerticalAlignment="Center" Margin="12,0,0,0">
+                  <Button Classes="accent" Content="Run 10-second Scan" Command="{Binding CalibrateCommand}" IsVisible="{Binding IsNotCalibrating}" />
+                  <TextBlock Classes="mono" FontSize="14" Text="{Binding Engine.DeskCalibrationRemainingSeconds, StringFormat='{}{0}s'}" IsVisible="{Binding Engine.IsCalibratingDeskSignal}" />
+                </Panel>
+              </Grid>
+              <ProgressBar Minimum="0" Maximum="1" Value="{Binding Engine.DeskCalibrationProgress}" IsVisible="{Binding Engine.IsCalibratingDeskSignal}" />
+            </StackPanel>
+          </Border>
+        </StackPanel>
+
+        <!-- Step 3: password + optional phone -->
+        <StackPanel Spacing="12" IsVisible="{Binding IsStep2}">
+          <Border Classes="card">
+            <StackPanel Spacing="12">
+              <TextBlock Text="Windows account password" Classes="h3" />
+              <TextBlock Classes="caption" Text="{Binding Service.AccountName, StringFormat='Windows checks it for {0} before AuraSense stores it as an LSA secret. Use the account password, not your PIN.'}" />
+              <Grid ColumnDefinitions="*,Auto">
+                <TextBox Watermark="Windows account password" Text="{Binding PasswordInput}" PasswordChar="●" />
+                <Button Grid.Column="1" Classes="accent" Margin="8,0,0,0" Content="Save" Command="{Binding SavePasswordCommand}" />
+              </Grid>
+              <TextBlock Classes="caption" Text="{Binding PasswordMessage}" IsVisible="{Binding HasPasswordMessage}"
+                         Foreground="{Binding PasswordMessageIsError, Converter={x:Static ui:Converters.ErrorBrush}}" />
+            </StackPanel>
+          </Border>
+          <Border Classes="card">
+            <Grid ColumnDefinitions="Auto,*">
+              <Border Background="White" CornerRadius="6" Padding="6" Margin="0,0,16,0">
+                <Image Width="104" Height="104" Source="{Binding QrBitmap}" RenderOptions.BitmapInterpolationMode="None" />
+              </Border>
+              <StackPanel Grid.Column="1" Spacing="6" VerticalAlignment="Center">
+                <TextBlock Text="Optional: unlock from your phone" Classes="h3" />
+                <TextBlock Classes="caption" Text="Scan with your phone on the same Wi-Fi, then add the page to your Home Screen. Opening it on the lock screen unlocks the PC." />
+                <TextBlock Classes="caption" FontSize="11" Foreground="{StaticResource TertiaryText}" Text="Keep the link private. It contains this PC's pairing token." />
+              </StackPanel>
+            </Grid>
+          </Border>
+        </StackPanel>
+      </Panel>
+    </ScrollViewer>
+
+    <Grid Grid.Row="2" ColumnDefinitions="Auto,*,Auto,Auto">
+      <Button Content="Finish Later" Command="{Binding FinishLaterCommand}" />
+      <Button Grid.Column="2" Content="Back" Command="{Binding SetupBackCommand}" IsVisible="{Binding CanGoBack}" Margin="0,0,8,0" />
+      <Button Grid.Column="3" Classes="accent" Content="{Binding SetupNextLabel}" Command="{Binding SetupNextCommand}" IsEnabled="{Binding SetupCanContinue}" />
+    </Grid>
+  </Grid>
+</UserControl>

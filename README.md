@@ -75,6 +75,12 @@ The build signs ad-hoc by default. An ad-hoc signature changes the app's code id
 
 `src/` holds a standalone Rust prototype of the fill bridge (`./build_rust.sh`, needs `cargo`). It is not part of AuraSense.app and has no Bluetooth scanning of its own. It uses the same pairing token and port as the app, so do not run both at once.
 
+## Windows 11
+
+AuraSense for Windows lives in `windows-host/`. It has the same engine and features as the macOS app,
+and unlocks through a Windows service plus a lock-screen credential provider (the route Windows Hello uses).
+Install it with `AuraSense-Setup.exe` from the GitHub Release. See [`windows-host/README.md`](windows-host/README.md).
+
 ## License
 
 MIT License.
