@@ -13,12 +13,21 @@ on:
       tag:
         description: "Existing tag to (re)publish, e.g. v1.1"
         required: true
+      ref:
+        description: "Commit or branch to build the Windows installer from (defaults to the tag)"
+        required: false
+        default: ""
+      windows_only:
+        description: "Only build and attach the Windows installer (leave the macOS assets alone)"
+        type: boolean
+        default: false
 
 permissions:
   contents: write
 
 jobs:
   release:
+    if: ${{ github.event_name != 'workflow_dispatch' || !inputs.windows_only }}
     runs-on: macos-15
     env:
       RELEASE_TAG: ${{ github.event_name == 'workflow_dispatch' && inputs.tag || github.ref_name }}
@@ -78,7 +87,7 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v4
         with:
-          ref: ${{ github.event_name == 'workflow_dispatch' && inputs.tag || github.ref }}
+          ref: ${{ github.event_name == 'workflow_dispatch' && (inputs.ref != '' && inputs.ref || inputs.tag) || github.ref }}
 
       - name: Verify the Windows version matches the tag
         run: |
