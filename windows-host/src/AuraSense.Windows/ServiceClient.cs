@@ -50,13 +50,16 @@ internal sealed class ServiceClient
         return null;
     }
 
-    /// <summary>The server must be a session-0 process (a service). Its image name is checked when Windows lets us read it.</summary>
+    /// <summary>
+    /// The pipe server must be the process the Service Control Manager started for AuraSenseService.
+    /// A standard user can't open a LocalSystem process (OpenProcess, ProcessIdToSessionId and
+    /// QueryFullProcessImageName all fail with access denied), but anyone may ask the SCM for a
+    /// service's PID, and only the SCM decides which process that is.
+    /// </summary>
     private static bool IsGenuineService(NamedPipeClientStream pipe)
     {
         if (!Win32.GetNamedPipeServerProcessId(pipe.SafePipeHandle.DangerousGetHandle(), out var pid)) return false;
-        if (!Win32.ProcessIdToSessionId(pid, out var session) || session != 0) return false;
-        var path = Win32.ProcessImagePath(pid);
-        return path is null || Path.GetFileName(path).Equals("AuraSense.Service.exe", StringComparison.OrdinalIgnoreCase);
+        return Win32.ServiceProcessId(ServicePipe.ServiceName) is int servicePid && servicePid == pid;
     }
 
     public async Task<string?> RunAsync(ServiceRequest request)

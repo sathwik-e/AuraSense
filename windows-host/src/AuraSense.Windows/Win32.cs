@@ -124,28 +124,48 @@ internal static class Win32
     [DllImport("kernel32.dll", SetLastError = true)]
     public static extern bool GetNamedPipeServerProcessId(IntPtr pipe, out int serverProcessId);
 
-    [DllImport("kernel32.dll", SetLastError = true)]
-    public static extern bool ProcessIdToSessionId(int processId, out int sessionId);
+    // MARK: - Service Control Manager
 
-    [DllImport("kernel32.dll", SetLastError = true)]
-    private static extern IntPtr OpenProcess(uint access, bool inherit, int processId);
+    private const uint SC_MANAGER_CONNECT = 0x0001;
+    private const uint SERVICE_QUERY_STATUS = 0x0004;
+    private const int SC_STATUS_PROCESS_INFO = 0;
+    private const uint SERVICE_RUNNING = 4;
 
-    [DllImport("kernel32.dll", SetLastError = true, CharSet = CharSet.Unicode)]
-    private static extern bool QueryFullProcessImageNameW(IntPtr process, int flags, StringBuilder exeName, ref int size);
-
-    [DllImport("kernel32.dll")]
-    private static extern bool CloseHandle(IntPtr handle);
-
-    public static string? ProcessImagePath(int pid)
+    [StructLayout(LayoutKind.Sequential)]
+    private struct SERVICE_STATUS_PROCESS
     {
-        var h = OpenProcess(0x1000, false, pid);
-        if (h == IntPtr.Zero) return null;
+        public uint dwServiceType, dwCurrentState, dwControlsAccepted, dwWin32ExitCode,
+            dwServiceSpecificExitCode, dwCheckPoint, dwWaitHint, dwProcessId, dwServiceFlags;
+    }
+
+    [DllImport("advapi32.dll", SetLastError = true, CharSet = CharSet.Unicode)]
+    private static extern IntPtr OpenSCManagerW(string? machineName, string? databaseName, uint access);
+
+    [DllImport("advapi32.dll", SetLastError = true, CharSet = CharSet.Unicode)]
+    private static extern IntPtr OpenServiceW(IntPtr scManager, string serviceName, uint access);
+
+    [DllImport("advapi32.dll", SetLastError = true)]
+    private static extern bool QueryServiceStatusEx(IntPtr service, int infoLevel, out SERVICE_STATUS_PROCESS buffer, int bufferSize, out int bytesNeeded);
+
+    [DllImport("advapi32.dll")]
+    private static extern bool CloseServiceHandle(IntPtr handle);
+
+    /// <summary>The PID of a running service, as the SCM reports it (works without admin rights), or null.</summary>
+    public static int? ServiceProcessId(string serviceName)
+    {
+        var scm = OpenSCManagerW(null, null, SC_MANAGER_CONNECT);
+        if (scm == IntPtr.Zero) return null;
         try
         {
-            var sb = new StringBuilder(1024);
-            var size = sb.Capacity;
-            return QueryFullProcessImageNameW(h, 0, sb, ref size) ? sb.ToString(0, size) : null;
+            var svc = OpenServiceW(scm, serviceName, SERVICE_QUERY_STATUS);
+            if (svc == IntPtr.Zero) return null;
+            try
+            {
+                if (!QueryServiceStatusEx(svc, SC_STATUS_PROCESS_INFO, out var st, Marshal.SizeOf<SERVICE_STATUS_PROCESS>(), out _)) return null;
+                return st.dwCurrentState == SERVICE_RUNNING && st.dwProcessId != 0 ? (int)st.dwProcessId : null;
+            }
+            finally { CloseServiceHandle(svc); }
         }
-        finally { CloseHandle(h); }
+        finally { CloseServiceHandle(scm); }
     }
 }

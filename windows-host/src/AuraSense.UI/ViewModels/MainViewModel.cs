@@ -388,7 +388,7 @@ public sealed class MainViewModel : ObservableObject
 
     public string ServiceText => Service.Reachable ? $"Running (version {Service.Status?.Version})" : (Service.Error ?? "Not running. Reinstall AuraSense to restore it.");
     public bool ServiceOk => Service.Reachable;
-    public string ProviderText => !Service.Reachable ? "Unknown while the service is stopped"
+    public string ProviderText => !Service.Reachable ? "Unknown until AuraSense can reach its service"
         : !Service.ProviderReady ? "Not registered. Reinstall AuraSense to restore it."
         : Service.Status?.SessionLocked == true || Service.Status?.LogonUiConnected == true ? "Registered and connected" : "Registered (loads when the PC locks)";
     public bool ProviderOk => Service.ProviderReady;

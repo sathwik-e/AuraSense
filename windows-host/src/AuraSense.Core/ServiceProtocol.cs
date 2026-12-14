@@ -16,6 +16,8 @@ public static class ServicePipe
     public const string AppPipeName = "AuraSense.Service";
     /// <summary>\\.\pipe\AuraSense.Logon — SYSTEM only; used by the lock-screen credential provider.</summary>
     public const string LogonPipeName = "AuraSense.Logon";
+    /// <summary>The Windows service name the installer registers (sc.exe create AuraSenseService).</summary>
+    public const string ServiceName = "AuraSenseService";
     public const int ProtocolVersion = 1;
     public const int MaxMessageBytes = 64 * 1024;
 

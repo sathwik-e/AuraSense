@@ -4,7 +4,7 @@ namespace AuraSense.Service;
 
 internal sealed class AuraService : ServiceBase
 {
-    public const string Name = "AuraSenseService";
+    public const string Name = AuraSense.Core.ServicePipe.ServiceName;
     private readonly Broker _broker = new();
 
     public AuraService()
