@@ -3,6 +3,7 @@ import CoreBluetooth
 import SwiftUI
 import ServiceManagement
 import CoreGraphics
+import os
 
 /// Core Bluetooth Low Energy proximity engine that discovers nearby BLE peripherals,
 /// tracks the bound Aura device's RSSI using a 1D Kalman + EMA filter, runs the 10-second
@@ -170,6 +171,23 @@ public final class BLEProximityEngine: NSObject, ObservableObject {
     /// False after an auto-lock: no further auto-lock until the bound device has returned (≥ unlock threshold).
     private var autoLockArmed = true
     private var unlockAttemptInFlight = false
+    /// When the bound device first dropped well below the unlock level (or went silent).
+    private var awaySince: Date?
+    /// The bound device has left since it was last in range; its return can wake the display.
+    private var deviceWasAway = false
+    /// macOS (display sleep, screen saver, ⌃⌘Q) locked the Mac while the device was nearby.
+    /// Auto-unlock then waits for the user to wake the display, or for the device to leave and return.
+    private var lockedWhileNearby = false
+    /// One retry is allowed when an attempt that had to wake the display didn't go through.
+    private var retriedAfterDisplayWake = false
+    /// Keeps macOS from App-Napping AuraSense while the screen is locked or the display sleeps.
+    private var backgroundActivity: NSObjectProtocol?
+    private let diagnostics = Logger(subsystem: "com.aurasense.mac", category: "proximity")
+    private var lastDiagnosticNote: [String: Date] = [:]
+    private var boundReadingsSinceReport = 0
+    private var lastReadingsReport = Date()
+    private static let awayMarginDB: Double = 8
+    private static let awayConfirmSeconds: TimeInterval = 10
     private var consecutiveUnlockFailures = 0
     private var autoUnlockSuspended = false
     private var nextUnlockAllowedDate: Date = .distantPast
@@ -188,6 +206,12 @@ public final class BLEProximityEngine: NSObject, ObservableObject {
 
     private override init() {
         super.init()
+        // An LSUIElement app with no visible window gets App-Napped, which stretches the timers and
+        // Bluetooth callbacks that drive unlocking exactly while the Mac is locked or the display sleeps.
+        backgroundActivity = ProcessInfo.processInfo.beginActivity(
+            options: [.userInitiatedAllowingIdleSystemSleep],
+            reason: "AuraSense watches your device's signal to lock and unlock this Mac"
+        )
         loadInitialActivityLog()
         centralManager = CBCentralManager(delegate: nil, queue: .main, options: [
             CBCentralManagerOptionShowPowerAlertKey: true
@@ -317,6 +341,27 @@ public final class BLEProximityEngine: NSObject, ObservableObject {
                 self.showPasswordChangedPrompt()
             }
         })
+        notificationObservers.append(DistributedNotificationCenter.default().addObserver(
+            forName: NSNotification.Name("com.apple.screenIsLocked"),
+            object: nil,
+            queue: .main
+        ) { [weak self] _ in
+            Task { @MainActor in self?.handleSystemLocked() }
+        })
+        notificationObservers.append(NSWorkspace.shared.notificationCenter.addObserver(
+            forName: NSWorkspace.screensDidWakeNotification,
+            object: nil,
+            queue: .main
+        ) { [weak self] _ in
+            Task { @MainActor in self?.handleDisplayWoke() }
+        })
+        notificationObservers.append(NSWorkspace.shared.notificationCenter.addObserver(
+            forName: NSWorkspace.screensDidSleepNotification,
+            object: nil,
+            queue: .main
+        ) { [weak self] _ in
+            Task { @MainActor in self?.diagnostics.notice("Display went to sleep") }
+        })
         let center = NotificationCenter.default
         notificationObservers.append(center.addObserver(
             forName: KeychainManager.passwordDidChangeNotification,
@@ -336,6 +381,48 @@ public final class BLEProximityEngine: NSObject, ObservableObject {
                 self?.syncLaunchAtLoginStatus()
             }
         })
+    }
+
+    /// The bound device is here: a fresh reading at or above the unlock level.
+    private var boundDeviceIsNearby: Bool {
+        guard let device = boundRecord, isFresh(device), !boundSignalLost else { return false }
+        return device.smoothedRSSI >= unlockThresholdRSSI
+    }
+
+    /// macOS locked the screen. If AuraSense didn't do it and the device is right here (display sleep
+    /// while reading, screen saver, ⌃⌘Q), don't immediately undo the lock and wake the display.
+    private func handleSystemLocked() {
+        let now = Date()
+        let byAuraSense = now.timeIntervalSince(lastAutoLockDate) < 5 || now.timeIntervalSince(lastManualLockDate) < 5
+        diagnostics.notice("Screen locked (by AuraSense: \(byAuraSense, privacy: .public), device nearby: \(self.boundDeviceIsNearby, privacy: .public))")
+        guard !byAuraSense, boundDeviceIsNearby else { return }
+        autoUnlockArmed = false
+        lockedWhileNearby = true
+        let name = selectedDeviceName.isEmpty ? "your device" : selectedDeviceName
+        appendLog(
+            kind: .locked,
+            title: "Mac Locked While \(name) Was Nearby",
+            detail: "macOS locked the screen (display sleep, screen saver or ⌃⌘Q). AuraSense unlocks as soon as you wake the display, or when \(name) leaves and comes back."
+        )
+    }
+
+    /// The display woke. While the Mac is locked with the device here after a macOS lock, that means
+    /// the user is back at the keyboard or mouse, so unlock.
+    private func handleDisplayWoke() {
+        let locked = MacLockUnlockController.shared.refreshScreenLockState()
+        diagnostics.notice("Display woke (locked: \(locked, privacy: .public), locked while nearby: \(self.lockedWhileNearby, privacy: .public))")
+        guard locked, lockedWhileNearby, boundDeviceIsNearby else { return }
+        lockedWhileNearby = false
+        autoUnlockArmed = true
+        evaluateProximityState()
+    }
+
+    /// Rate-limited diagnostic note (visible with `log show --predicate 'subsystem == "com.aurasense.mac"'`).
+    private func noteDiagnostic(_ key: String, _ message: String) {
+        let now = Date()
+        if let last = lastDiagnosticNote[key], now.timeIntervalSince(last) < 15 { return }
+        lastDiagnosticNote[key] = now
+        diagnostics.notice("\(message, privacy: .public)")
     }
 
     // MARK: - 10-Second Desk Signal Calibration Optimizer
@@ -1106,6 +1193,7 @@ public final class BLEProximityEngine: NSObject, ObservableObject {
     }
 
     private func checkWatchdogAndPauseExpiry() {
+        reportReadingsIfDue()
         pruneStaleDevices()
         publishDiscoveredDevices(force: false)
 
@@ -1158,6 +1246,19 @@ public final class BLEProximityEngine: NSObject, ObservableObject {
         } else {
             evaluateProximityState()
         }
+    }
+
+    /// Every ~10 s: how many readings arrived from the bound device and where the signal is.
+    /// Shows whether readings stop while the Mac is locked or the display sleeps.
+    private func reportReadingsIfDue() {
+        let now = Date()
+        guard now.timeIntervalSince(lastReadingsReport) >= 10 else { return }
+        let smoothed = boundRecord.map { Int($0.smoothedRSSI.rounded()) }
+        let locked = MacLockUnlockController.shared.isScreenLocked
+        let asleep = MacLockUnlockController.shared.isDisplayAsleep
+        diagnostics.notice("Readings: \(self.boundReadingsSinceReport, privacy: .public) in \(Int(now.timeIntervalSince(self.lastReadingsReport)), privacy: .public)s, smoothed \(smoothed.map(String.init) ?? "none", privacy: .public) dBm, unlock ≥ \(Int(self.unlockThresholdRSSI), privacy: .public), locked \(locked, privacy: .public), display asleep \(asleep, privacy: .public), armed \(self.autoUnlockArmed, privacy: .public), lost \(self.boundSignalLost, privacy: .public)")
+        boundReadingsSinceReport = 0
+        lastReadingsReport = now
     }
 
     // MARK: - RSSI Processing & Hysteresis State Machine
@@ -1230,6 +1331,10 @@ public final class BLEProximityEngine: NSObject, ObservableObject {
         publishDiscoveredDevices(force: isNew && discoveredDevices.isEmpty)
 
         if isBound {
+            boundReadingsSinceReport += 1
+            if boundSignalLost {
+                diagnostics.notice("Bound device heard again at \(rawRSSI, privacy: .public) dBm")
+            }
             boundSignalLost = false
             refreshTrackedDevice()
             evaluateProximityState()
@@ -1286,10 +1391,34 @@ public final class BLEProximityEngine: NSObject, ObservableObject {
         if !isMacLocked && !autoUnlockArmed && Date().timeIntervalSince(lastManualLockDate) > 5 {
             // The user unlocked by hand after a manual lock; later (e.g. idle) locks may auto-unlock again.
             autoUnlockArmed = true
+            lockedWhileNearby = false
+        }
+
+        // Has the device left? Well below the unlock level for a while (or silent) counts, so walking
+        // into the next room re-arms auto-unlock even when the signal never reaches the lock level.
+        let now = Date()
+        if !fresh || currentSmoothed <= unlockThresholdRSSI - Self.awayMarginDB {
+            if awaySince == nil { awaySince = now }
+            if !fresh || now.timeIntervalSince(awaySince ?? now) >= Self.awayConfirmSeconds {
+                if !deviceWasAway {
+                    diagnostics.notice("\(deviceName, privacy: .public) left (\(currentInt, privacy: .public) dBm, fresh \(fresh, privacy: .public))")
+                }
+                deviceWasAway = true
+                autoUnlockArmed = true
+                lockedWhileNearby = false
+                retriedAfterDisplayWake = false
+            }
+        } else if currentSmoothed > unlockThresholdRSSI - Self.awayMarginDB {
+            awaySince = nil
         }
 
         // Case 1: Signal is at or stronger than Unlock Threshold -> User is inside Aura
         if currentSmoothed >= unlockThresholdRSSI {
+            let returned = fresh && deviceWasAway
+            if fresh { deviceWasAway = false }
+            if returned {
+                diagnostics.notice("\(deviceName, privacy: .public) came back (\(currentInt, privacy: .public) dBm, locked \(isMacLocked, privacy: .public))")
+            }
             if graceCountdownTimer != nil {
                 cancelGracePeriod(reason: "Signal recovered to \(currentInt) dBm")
             }
@@ -1299,27 +1428,47 @@ public final class BLEProximityEngine: NSObject, ObservableObject {
             }
 
             guard isMacLocked else {
+                // Unlocked but the display slept (no lock on display sleep): wake it when the user returns.
+                if returned, wakeDisplayOnApproach, MacLockUnlockController.shared.isDisplayAsleep {
+                    MacLockUnlockController.shared.wakeDisplayAndSendMonitorInput()
+                    appendLog(
+                        kind: .systemState,
+                        title: "Woke Display (\(deviceName) Returned)",
+                        detail: "\(deviceName) came back at \(currentInt) dBm.",
+                        rssi: currentInt
+                    )
+                }
                 proximityState = .unlockedInRange(rssi: currentInt)
                 return
             }
 
             if !autoUnlockEnabled {
+                noteDiagnostic("off", "Locked, \(currentInt) dBm: auto-unlock is turned off")
                 proximityState = .paused(reason: "Auto-unlock is off")
             } else if autoUnlockSuspended {
+                noteDiagnostic("suspended", "Locked, \(currentInt) dBm: auto-unlock stopped after the password was rejected")
                 proximityState = .paused(reason: "Auto-unlock stopped: stored password was rejected")
             } else if !autoUnlockArmed {
-                proximityState = .paused(reason: "Locked manually – auto-unlock resumes after \(deviceName) leaves")
+                noteDiagnostic("disarmed", "Locked, \(currentInt) dBm: not armed (locked while nearby: \(lockedWhileNearby))")
+                proximityState = .paused(reason: lockedWhileNearby
+                    ? "Locked by macOS – wake the display or leave and return to unlock"
+                    : "Locked manually – auto-unlock resumes after \(deviceName) leaves")
             } else {
                 proximityState = .unlockedInRange(rssi: currentInt)
-                let now = Date()
                 if fresh,
                    !unlockAttemptInFlight,
                    now >= nextUnlockAllowedDate,
                    now.timeIntervalSince(lastUnlockTriggerDate) >= unlockCooldownSeconds {
                     attemptAutoUnlock(deviceName: device.name, rssi: currentInt)
+                } else {
+                    noteDiagnostic("waiting", "Locked, \(currentInt) dBm: waiting (fresh \(fresh), in flight \(unlockAttemptInFlight), retry in \(Int(max(0, nextUnlockAllowedDate.timeIntervalSince(now))))s)")
                 }
             }
             return
+        }
+
+        if isMacLocked {
+            noteDiagnostic("below", "Locked, \(currentInt) dBm: below unlock level \(Int(unlockThresholdRSSI)) dBm (fresh \(fresh))")
         }
 
         // Case 2: Signal dropped at or below Lock Threshold -> User stepped outside Aura
@@ -1370,6 +1519,9 @@ public final class BLEProximityEngine: NSObject, ObservableObject {
     private func attemptAutoUnlock(deviceName: String, rssi: Int) {
         unlockAttemptInFlight = true
         lastUnlockTriggerDate = Date()
+        // Checked before waking it: the lock screen needs longer to be ready after a display wake.
+        let displayWasAsleep = MacLockUnlockController.shared.displayIsAsleepNow()
+        diagnostics.notice("Unlocking: \(deviceName, privacy: .public) at \(rssi, privacy: .public) dBm, display asleep \(displayWasAsleep, privacy: .public)")
         if wakeDisplayOnApproach {
             MacLockUnlockController.shared.wakeDisplayAndSendMonitorInput()
         }
@@ -1380,16 +1532,22 @@ public final class BLEProximityEngine: NSObject, ObservableObject {
             rssi: rssi
         )
         Task { @MainActor in
-            let result = await MacLockUnlockController.shared.unlockMac(playChime: self.playSoundEffects)
+            let result = await MacLockUnlockController.shared.unlockMac(
+                playChime: self.playSoundEffects,
+                displayWasAsleep: displayWasAsleep
+            )
             self.unlockAttemptInFlight = false
             self.handleAutoUnlockResult(result)
         }
     }
 
     private func handleAutoUnlockResult(_ result: MacLockUnlockController.UnlockResult) {
+        diagnostics.notice("Unlock result: \(String(describing: result), privacy: .public)")
         switch result {
         case .unlockedSuccessfully, .alreadyUnlocked:
             consecutiveUnlockFailures = 0
+            retriedAfterDisplayWake = false
+            lockedWhileNearby = false
             nextUnlockAllowedDate = .distantPast
         case .missingAccessibilityPermission:
             nextUnlockAllowedDate = Date().addingTimeInterval(30)
@@ -1416,7 +1574,19 @@ public final class BLEProximityEngine: NSObject, ObservableObject {
                 try? await Task.sleep(nanoseconds: 3_000_000_000)
                 self.unlockAttemptInFlight = false
                 if MacLockUnlockController.shared.refreshScreenLockState() {
-                    self.recordRejectedPassword(reason: reason)
+                    if MacLockUnlockController.shared.lastUnlockHadToWakeDisplay, !self.retriedAfterDisplayWake {
+                        // The password may have been typed before the lock screen was ready after
+                        // waking the display. Try once more before blaming the password.
+                        self.retriedAfterDisplayWake = true
+                        self.nextUnlockAllowedDate = Date().addingTimeInterval(2)
+                        self.appendLog(
+                            kind: .diagnostics,
+                            title: "Unlock Retry After Waking Display",
+                            detail: "The first attempt had to wake the display and didn't unlock. Trying once more."
+                        )
+                    } else {
+                        self.recordRejectedPassword(reason: reason)
+                    }
                 } else {
                     self.consecutiveUnlockFailures = 0
                     self.nextUnlockAllowedDate = .distantPast

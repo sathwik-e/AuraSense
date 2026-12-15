@@ -585,7 +585,17 @@ public final class MacLockUnlockController: ObservableObject {
         }.value
     }
 
-    public func unlockMac(forceTestInForeground: Bool = false, playChime: Bool = true) async -> UnlockResult {
+    /// Whether the last unlock attempt started with the display asleep (so it had to wake it first).
+    public private(set) var lastUnlockHadToWakeDisplay = false
+
+    /// True when the main display is asleep right now (not just what the last notification said).
+    public func displayIsAsleepNow() -> Bool {
+        isDisplayAsleep || CGDisplayIsAsleep(CGMainDisplayID()) != 0
+    }
+
+    public func unlockMac(forceTestInForeground: Bool = false, playChime: Bool = true, displayWasAsleep: Bool? = nil) async -> UnlockResult {
+        let wasAsleep = displayWasAsleep ?? displayIsAsleepNow()
+        lastUnlockHadToWakeDisplay = wasAsleep
         guard CredentialInjectionGuard.shared.mayInjectCredentials() else {
             lastActionSummary = "Unlock paused while a protected password prompt is open"
             return .skipped("A protected AuraSense password prompt is open.")
@@ -624,7 +634,12 @@ public final class MacLockUnlockController: ObservableObject {
 
         wakeDisplayAndSendMonitorInput()
 
-        let settleMs = hasExternalMonitorConnected ? max(externalMonitorSettleMs, 420.0) : 400.0
+        // After a display wake the lock screen takes a moment to show its password field; keys typed
+        // before then are lost and the attempt looks like a wrong password. Monitors take longer.
+        var settleMs = hasExternalMonitorConnected ? max(externalMonitorSettleMs, 420.0) : 400.0
+        if wasAsleep {
+            settleMs = hasExternalMonitorConnected ? max(externalMonitorSettleMs, 1_800.0) : 1_200.0
+        }
         try? await Task.sleep(nanoseconds: UInt64(settleMs * 1_000_000))
 
         // The user may have unlocked by hand during the settle delay; never type onto a live desktop.
@@ -633,7 +648,7 @@ public final class MacLockUnlockController: ObservableObject {
         }
 
         postKeyTap(virtualKey: CGKeyCode(kVK_Shift))
-        try? await Task.sleep(nanoseconds: 180_000_000)
+        try? await Task.sleep(nanoseconds: wasAsleep ? 450_000_000 : 180_000_000)
 
         if currentlyLocked && !refreshScreenLockState() {
             return .alreadyUnlocked
