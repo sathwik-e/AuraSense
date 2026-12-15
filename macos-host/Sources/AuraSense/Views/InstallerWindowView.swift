@@ -566,7 +566,7 @@ public struct InstallerWindowView: View {
                 ProgressView(value: engine.deskCalibrationProgress, total: 1.0)
                     .tint(AuraTheme.cyanGlow)
                 HStack {
-                    Text("Keep your device still on the desk (\(engine.deskCalibrationSamplesCollected) readings)")
+                    Text("Keep your device still where it usually is (\(engine.deskCalibrationSamplesCollected) readings)")
                         .font(.system(size: 11.5))
                         .foregroundStyle(.secondary)
                     Spacer()
@@ -578,7 +578,7 @@ public struct InstallerWindowView: View {
                     Text(calibrationHint)
                         .font(.system(size: 11.5))
                         .foregroundStyle(.secondary)
-                        .lineLimit(2)
+                        .lineLimit(4)
                         .fixedSize(horizontal: false, vertical: true)
                     Spacer(minLength: 8)
                     Button {

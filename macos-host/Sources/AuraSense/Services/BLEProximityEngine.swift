@@ -98,7 +98,7 @@ public final class BLEProximityEngine: NSObject, ObservableObject {
     @Published public private(set) var deskCalibrationProgress: Double = 0.0
     @Published public private(set) var deskCalibrationRemainingSeconds: Int = 10
     @Published public private(set) var deskCalibrationSamplesCollected: Int = 0
-    @Published public private(set) var deskCalibrationSummary: String = "Place your device on the desk and run a 10-second scan to record its baseline dBm and auto-optimize thresholds."
+    @Published public private(set) var deskCalibrationSummary: String = "Put your device where it usually is while you work (in your pocket or on the desk, not right next to the Mac), then run a 10-second scan to set the lock and unlock levels."
 
     // Interactive Simulation Mode (visual preview only). The simulated device lives in memory,
     // is never persisted or bound, and never drives real lock/unlock or the presence gate.
@@ -137,6 +137,11 @@ public final class BLEProximityEngine: NSObject, ObservableObject {
     private static let maxDiscoveredDevices = 100
     private static let deviceListPublishInterval: TimeInterval = 1.0
     private static let minimumCalibrationSamples = 10
+    /// A desk scan stronger than this means the device was right next to the Mac. Thresholds built
+    /// from it can't be reached in normal use, so the scan is rejected.
+    public static let calibrationTooCloseRSSI: Double = -45.0
+    /// Calibration never sets the unlock level stronger than this.
+    public static let strongestCalibratedUnlockRSSI: Double = -52.0
     private static let maxConsecutiveUnlockFailures = 2
 
     private var centralManager: CBCentralManager!
@@ -189,6 +194,7 @@ public final class BLEProximityEngine: NSObject, ObservableObject {
         ])
         centralManager.delegate = self
         migrateTimingDefaultsIfNeeded()
+        repairTooCloseCalibrationIfNeeded()
         loadTrustedBinding()
         syncLaunchAtLoginStatus()
         observeSystemNotifications()
@@ -205,6 +211,32 @@ public final class BLEProximityEngine: NSObject, ObservableObject {
         if signalLossTimeoutSeconds < 30 { signalLossTimeoutSeconds = 30 }
         if unlockThresholdRSSI - lockThresholdRSSI < 14 { lockThresholdRSSI = unlockThresholdRSSI - 14 }
         UserDefaults.standard.set(true, forKey: key)
+    }
+
+    /// v1.4.1: earlier builds accepted a desk scan taken with the device next to the Mac, which set
+    /// the unlock level to about -42 dBm. Normal use never reaches that, so the Mac locked but never
+    /// unlocked. Reset such levels once to the Standard Workspace preset and ask for a new scan.
+    private func repairTooCloseCalibrationIfNeeded() {
+        let key = "aurasense.v141.repairedTooCloseCalibration"
+        guard !UserDefaults.standard.bool(forKey: key) else { return }
+        UserDefaults.standard.set(true, forKey: key)
+        guard hasNotedDeskRSSI,
+              Double(notedDeskRSSI) > Self.calibrationTooCloseRSSI,
+              unlockThresholdRSSI > Self.strongestCalibratedUnlockRSSI else { return }
+
+        let oldUnlock = Int(unlockThresholdRSSI)
+        let oldLock = Int(lockThresholdRSSI)
+        let preset = ProximityPreset.standardOffice
+        // Lower the lock level first so the unlock setter doesn't push it back up.
+        lockThresholdRSSI = preset.lockRSSI
+        unlockThresholdRSSI = preset.unlockRSSI
+        hasNotedDeskRSSI = false
+        deskCalibrationSummary = "Your last scan was taken with the device right next to the Mac, so AuraSense could never unlock. Levels were reset to Unlock ≥ \(Int(preset.unlockRSSI)) dBm, Lock ≤ \(Int(preset.lockRSSI)) dBm. Scan again with the device where it usually is while you work."
+        appendLog(
+            kind: .diagnostics,
+            title: "Unreachable Unlock Level Reset",
+            detail: "The desk scan read \(notedDeskRSSI) dBm (device next to the Mac), giving Unlock ≥ \(oldUnlock) dBm and Lock ≤ \(oldLock) dBm. Reset to Unlock ≥ \(Int(preset.unlockRSSI)) dBm, Lock ≤ \(Int(preset.lockRSSI)) dBm."
+        )
     }
 
     /// Seconds since the last keyboard, mouse or trackpad event in this login session.
@@ -338,7 +370,7 @@ public final class BLEProximityEngine: NSObject, ObservableObject {
         deskCalibrationProgress = 0.0
         deskCalibrationRemainingSeconds = 10
         isCalibratingDeskSignal = true
-        deskCalibrationSummary = "Scanning desk signal strength (10s)… Keep your device resting in its normal desk spot."
+        deskCalibrationSummary = "Scanning signal strength (10s)… Keep your device where it usually is while you work."
 
         appendLog(
             kind: .diagnostics,
@@ -411,17 +443,31 @@ public final class BLEProximityEngine: NSObject, ObservableObject {
         let stdDev = max(sqrt(variance), 1.0)
 
         let baselineInt = Int(median.rounded())
+        guard median <= Self.calibrationTooCloseRSSI else {
+            // Thresholds from this scan would only unlock with the device touching the Mac, while the
+            // weaker signal of normal use sits at the lock level, so the Mac locks and never unlocks.
+            let name = selectedDeviceName.isEmpty ? "Your device" : selectedDeviceName
+            deskCalibrationSummary = "\(name) read \(baselineInt) dBm, which means it was right next to the Mac. Put it where it usually is while you work and scan again. Settings were not changed."
+            appendLog(
+                kind: .diagnostics,
+                title: "Desk Calibration Rejected (\(baselineInt) dBm)",
+                detail: "\(name) was too close to the Mac (stronger than \(Int(Self.calibrationTooCloseRSSI)) dBm). Levels from this scan would never unlock in normal use. Settings were not changed.",
+                rssi: baselineInt
+            )
+            evaluateProximityState()
+            return
+        }
         notedDeskRSSI = baselineInt
         hasNotedDeskRSSI = true
         notedDeskJitterDB = (stdDev * 10.0).rounded() / 10.0
 
         // Compute optimal Unlock & Lock thresholds based on noted desk baseline and multipath noise σ:
-        // - Unlock Threshold: 5 dB (or 1.8σ) below desk median so placing the device anywhere on the desk unlocks reliably
+        // - Unlock Threshold: 5 dB (or 1.8σ) below desk median, never stronger than strongestCalibratedUnlockRSSI
         // - Lock Threshold: 13 dB (or 3.5σ) below Unlock Threshold so sitting at the desk never false-locks
         let unlockMargin = min(max(1.8 * stdDev, 4.0), 8.0)
         let hysteresisGap = min(max(4.0 * stdDev, 16.0), 22.0)
 
-        let optimizedUnlock = min(max((median - unlockMargin).rounded(), -80.0), -42.0)
+        let optimizedUnlock = min(max((median - unlockMargin).rounded(), -80.0), Self.strongestCalibratedUnlockRSSI)
         let optimizedLock = min(max((optimizedUnlock - hysteresisGap).rounded(), -94.0), optimizedUnlock - 8.0)
 
         unlockThresholdRSSI = optimizedUnlock
