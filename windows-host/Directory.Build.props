@@ -1,7 +1,7 @@
 <Project>
   <!-- One version for every Windows component. The release workflow checks it against the tag. -->
   <PropertyGroup>
-    <AuraSenseVersion>1.4.0</AuraSenseVersion>
+    <AuraSenseVersion>1.4.2</AuraSenseVersion>
     <Version>$(AuraSenseVersion)</Version>
     <AssemblyVersion>$(AuraSenseVersion).0</AssemblyVersion>
     <FileVersion>$(AuraSenseVersion).0</FileVersion>

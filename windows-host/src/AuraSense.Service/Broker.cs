@@ -37,7 +37,7 @@ internal sealed class Broker
 
     public Broker()
     {
-        _version = typeof(Broker).Assembly.GetName().Version?.ToString(3) ?? "1.4.0";
+        _version = typeof(Broker).Assembly.GetName().Version?.ToString(3) ?? "1.4.2";
         _app = new AppPipeServer(HandleAsync);
         _watchdog = new Watchdog(_sessions, _users, AppPath);
         _logon.Connected += c => _ = PushStateAsync(c);
